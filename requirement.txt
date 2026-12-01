@@ -8,6 +8,6 @@ langchain-huggingface
 langchain-chroma
 langchain-groq
 langchain-tavily
-
+tavily-python
 sentence-transformers
 pypdf
