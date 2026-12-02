@@ -9,6 +9,8 @@ from langchain_groq import ChatGroq
 from langchain.tools import tool
 from langchain_core.messages import HumanMessage, ToolMessage
 from tavily import TavilyClient
+from langchain.agents import create_agent
+from langchain.agents.middleware import wrap_tool_call
 from rich import print
 # Weather Tool
 
@@ -74,11 +76,38 @@ def get_news(city:str)->str:
 
 # LLM Setup
 
-llm = ChatGroq(model= "openai/gpt-oss-20b")
+llm = ChatGroq(model= "openai/gpt-oss-120b")
 
-tools = {
-    "get_weather": get_weather,
-    "get_news": get_news
-}
+@wrap_tool_call
+def human_approval(request, handler):
+    """Ask for human approval before every tool call."""
+    tool_name = request.tool_call["name"]
+    confirm = input(f"Agent wants to call '{tool_name}'. Approve? (yes/no): ")
 
-llm_with_tool = llm.bind_tools([get_weather,get_news])
+    if confirm.lower() != "yes":
+        return ToolMessage(
+            content="Tool call denied by user.",
+            tool_call_id=request.tool_call["id"]
+        )
+
+    return handler(request)  
+
+
+agent = create_agent(
+    llm,
+    tools = [get_weather, get_news],
+    system_prompt= "You are a helpful city assisstant.",
+    middleware = [human_approval]
+)
+
+print("City agent | type to exit to quit")
+
+while True:
+    user_input = input("You : ")
+    if user_input.lower()=="exit":
+        break
+    result = agent.invoke({
+        "messages" : [{"role": "user", "content" : user_input}]
+    })
+    # print("Bot: ",result['messages'][-1].content)
+    print(result)
